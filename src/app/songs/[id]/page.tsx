@@ -22,9 +22,11 @@ import {
   Guitar,
   Loader2,
   Maximize2,
+  Pencil,
   Radio,
   Save,
   Trash2,
+  X,
 } from 'lucide-react';
 
 export default function SongDetailPage({
@@ -36,6 +38,8 @@ export default function SongDetailPage({
   const router = useRouter();
 
   const [song, setSong] = useState<Song | null>(null);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [tuningDraft, setTuningDraft] = useState('');
   const [tempoDraft, setTempoDraft] = useState<number | string>(140);
   const [lyricsDraft, setLyricsDraft] = useState('');
@@ -48,6 +52,7 @@ export default function SongDetailPage({
 
   const syncLocalSong = (updated: Song) => {
     setSong(updated);
+    setTitleDraft(updated.title || '');
     setTuningDraft(updated.tuning || 'Drop C');
     setTempoDraft(updated.tempo || 140);
     const saved = localStorage.getItem('abyss_songs');
@@ -70,6 +75,7 @@ export default function SongDetailPage({
         return;
       }
       setSong(found);
+      setTitleDraft(found.title || '');
       setTuningDraft(found.tuning || 'Drop C');
       setTempoDraft(found.tempo || 140);
       setLyricsDraft(found.lyrics || '');
@@ -82,6 +88,7 @@ export default function SongDetailPage({
           ev.data.song?.id === songId
         ) {
           setSong(ev.data.song);
+          setTitleDraft(ev.data.song.title || '');
           setTuningDraft(ev.data.song.tuning || 'Drop C');
           setTempoDraft(ev.data.song.tempo || 140);
           setIsEditingLyrics((typing) => {
@@ -107,6 +114,7 @@ export default function SongDetailPage({
 
       const loaded = data as Song;
       setSong(loaded);
+      setTitleDraft(loaded.title || '');
       setTuningDraft(loaded.tuning || 'Drop C');
       setTempoDraft(loaded.tempo || 140);
       setLyricsDraft(loaded.lyrics || '');
@@ -136,6 +144,7 @@ export default function SongDetailPage({
         (payload) => {
           const updated = payload.new as Song;
           setSong(updated);
+          setTitleDraft((curr) => isEditingTitle ? curr : (updated.title || ''));
           setTuningDraft(updated.tuning || 'Drop C');
           setTempoDraft(updated.tempo || 140);
           setIsEditingLyrics((currentlyTyping) => {
@@ -190,6 +199,28 @@ export default function SongDetailPage({
     }
     setSong(updated);
     await supabase.from('songs').update({ status }).eq('id', song.id);
+  };
+
+  const handleSaveTitle = async () => {
+    if (!song) return;
+    const nextTitle = titleDraft.trim();
+    if (!nextTitle || nextTitle === song.title) {
+      setTitleDraft(song.title);
+      setIsEditingTitle(false);
+      return;
+    }
+    const updated = { ...song, title: nextTitle };
+    if (!isSupabaseConfigured) {
+      syncLocalSong(updated);
+      setIsEditingTitle(false);
+      return;
+    }
+    setSong(updated);
+    setIsEditingTitle(false);
+    await supabase
+      .from('songs')
+      .update({ title: nextTitle })
+      .eq('id', song.id);
   };
 
   const handleSaveTuning = async () => {
@@ -303,9 +334,59 @@ export default function SongDetailPage({
 
       {/* Cabecera de la Canción y Metadatos */}
       <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/75 backdrop-blur-md p-4">
-        <h1 className="text-xl font-black uppercase tracking-wider text-zinc-100">
-          {song.title}
-        </h1>
+        {isEditingTitle ? (
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              autoFocus
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSaveTitle();
+                if (e.key === 'Escape') {
+                  setTitleDraft(song.title);
+                  setIsEditingTitle(false);
+                }
+              }}
+              placeholder="Nombre del tema..."
+              className="flex-1 rounded-lg border border-emerald-500/70 bg-zinc-900/90 px-3 py-1.5 text-lg sm:text-xl font-black uppercase tracking-wider text-zinc-100 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={handleSaveTitle}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition"
+              title="Guardar nombre"
+            >
+              <Check className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTitleDraft(song.title);
+                setIsEditingTitle(false);
+              }}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200 transition"
+              title="Cancelar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-xl font-black uppercase tracking-wider text-zinc-100 truncate">
+              {song.title}
+            </h1>
+            <button
+              type="button"
+              onClick={() => setIsEditingTitle(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-zinc-800/80 bg-zinc-900/60 px-2.5 py-1 text-xs font-semibold text-zinc-400 hover:border-emerald-600/50 hover:text-emerald-400 transition shrink-0"
+              title="Editar título del tema"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>Editar</span>
+            </button>
+          </div>
+        )}
 
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <div className="flex items-center gap-2.5 rounded-lg border border-zinc-800/80 bg-zinc-900/60 p-2.5">
